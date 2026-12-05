@@ -316,7 +316,8 @@ struct xadMasterBase *xadMasterBase)
             found = 3;
         else if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8 && (xadSize)EndGetI32(buf+i+8) == size)
             found = 2;
-        else if((ZIPPI(fi)->CompressionMethod != 0) && ((xadSize)EndGetI32(buf+i+4) == size)) /* cyfm 2018/11/15: relax check only for compressed data */
+        else if((ZIPPI(fi)->CompressionMethod != 0) && ((xadSize)EndGetI32(buf+i+4) == size)  /* cyfm 2018/11/15: relax check only for compressed data */
+             && buf[i+12] == 'P' && buf[i+13] == 'K' && (buf[i+14] == 1 && buf[i+15] == 2 || buf[i+14] == 3 && buf[i+15] == 4))   /* HC 05/Dec/2026: added PK test to avoid false positive on small files */
         {
              xadSize unCrunchSize = (xadSize)EndGetI32(buf+i+8);
 
