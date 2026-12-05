@@ -1,11 +1,12 @@
 #ifndef XADMASTER_TAR_C
 #define XADMASTER_TAR_C
 
-/*  $Id: Tar.c,v 1.10 2005/06/23 14:54:41 stoecker Exp $
+/*  $Id: Tar.c,v 1.2 2016/01/03 20:45:00 piru Exp $
     Tar file archiver client
 
     XAD library system for archive handling
     Copyright (C) 1998 and later by Dirk Stöcker <soft@dstoecker.de>
+    Copyright (C) 2016 by Harry Sintonen <sintonen@iki.fi>
 
     This library is free software; you can redistribute it and/or
     modify it under the terms of the GNU Lesser General Public
@@ -28,10 +29,10 @@
   #define XADMASTERVERSION 11
 #endif
 
-XADCLIENTVERSTR("Tar 1.11 (21.02.2004)")
+XADCLIENTVERSTR("Tar 1.12 (03.01.2016)")
 
 #define TAR_VERSION             1
-#define TAR_REVISION            11
+#define TAR_REVISION            12
 
 struct TarHeader
 {                               /* byte offset */
@@ -64,8 +65,18 @@ struct TarHeader
 #define TF_DIR          '5'  /* Drawer */
 #define TF_FIFO         '6'  /* FIFO special */
 #define TF_CONT         '7'  /* Reserved */
+#define TF_XHDTYPE      'x'  /* Extended header referring to the next file in the archive */
 #define TF_LONGLINK     'K'  /* longlinkname block, preceedes the full block */
 #define TF_LONGNAME     'L'  /* longname block, preceedes the full block */
+
+static xadUINT32 parsedec(xadSTRPTR str, xadINT32 width, xadSTRPTR *endp)
+{
+  xadINT32 i = 0;
+  while (width-- && *str >= '0' && *str <= '9')
+    i = (i*10)+*(str++)-'0';
+  *endp = str;
+  return i;
+}
 
 static xadUINT32 octtonum(xadSTRPTR oct, xadINT32 width, xadINT32 *ok)
 {
@@ -134,6 +145,10 @@ XADGETINFO(Tar)
   struct xadFileInfo *fi;
   xadINT32 err = 0, size, ok, a, b, d, i, pos;
   xadSTRPTR longname = 0, longlink = 0, name, link;
+  xadUINT32 amigaprot;
+  xadUINT8 amigacomment[79];
+  xadINT32 have_amigaprot = 0;
+  xadINT32 have_amigacomment = 0;
 
   while(!err && ai->xai_InPos < ai->xai_InSize &&
   !(err = xadHookAccess(XADM XADAC_READ, sizeof(struct TarHeader), &th, ai)))
@@ -146,6 +161,8 @@ XADGETINFO(Tar)
     pos = ai->xai_InPos;
     if(ok && th.th_Typeflag == TF_LONGNAME)
     {
+      if(longname)
+        xadFreeObjectA(XADM longname, 0);
       if((longname = xadAllocVec(XADM (xadUINT32)size, XADMEMF_ANY)))
       {
         if(!(err = xadHookAccess(XADM XADAC_READ, (xadUINT32)size, longname, ai)))
@@ -160,10 +177,78 @@ XADGETINFO(Tar)
     }
     else if(ok && th.th_Typeflag == TF_LONGLINK)
     {
+      if(longlink)
+        xadFreeObjectA(XADM longlink, 0);
       if((longlink = xadAllocVec(XADM (xadUINT32)size, XADMEMF_ANY)))
       {
         if(!(err = xadHookAccess(XADM XADAC_READ, (xadUINT32)size, longlink, ai)))
         {
+          size %= 512;
+          if(size)
+            err = xadHookAccess(XADM XADAC_INPUTSEEK, (xadUINT32)512-size, 0, ai);
+        }
+      }
+      else
+        err = XADERR_NOMEMORY;
+    }
+    else if(ok && th.th_Typeflag == TF_XHDTYPE)
+    {
+      xadSTRPTR buf;
+      if ((buf = xadAllocVec(XADM (xadUINT32)size, XADMEMF_ANY)))
+      {
+        if(!(err = xadHookAccess(XADM XADAC_READ, (xadUINT32)size, buf, ai)))
+        {
+          /* parse extension */
+          const xadSTRPTR endp = buf + size;
+          xadSTRPTR ptr = buf;
+          while (ptr < endp)
+          {
+            xadSTRPTR newptr;
+            xadINT32 len = parsedec(ptr, endp - ptr, &newptr);
+            xadINT32 skip;
+            if (newptr == endp || len == 0)
+              break;
+            if (ptr + len < ptr || ptr + len > endp)
+              break;
+            if (*newptr++ != ' ')
+              break;
+            skip = newptr - ptr;
+            ptr += len;
+            len -= skip;
+
+
+            #if 0 /* TODO */
+            if (len >= 6 && !memcmp(newptr, "mtime=", 6))
+            {
+              /* more precise file modify time */
+              newptr += 6; len -= 6;
+            }
+            else
+            #endif
+            if (len >= 13 && !memcmp(newptr, "SCHILY.xattr.", 13))
+            {
+              newptr += 13; len -= 13;
+              if (len >= 16 && !memcmp(newptr, "user.amiga.mode=", 16))
+              {
+                newptr += 16; len -= 16;
+                if (len == 5)
+                {
+                  amigaprot = (newptr[0] << 24) | (newptr[1] << 16) | (newptr[2] << 8) | newptr[3];
+                  have_amigaprot = 1;
+                }
+              }
+              else if (len >= 19 && !memcmp(newptr, "user.amiga.comment=", 19))
+              {
+                newptr += 19; len -= 19;
+                if (len > 1 && len < (sizeof(amigacomment) + 2))
+                {
+                  memcpy(amigacomment, newptr, len - 1);
+                  have_amigacomment = len - 1;
+                }
+              }
+            }
+          }
+
           size %= 512;
           if(size)
             err = xadHookAccess(XADM XADAC_INPUTSEEK, (xadUINT32)512-size, 0, ai);
@@ -199,7 +284,8 @@ XADGETINFO(Tar)
       d = th.th_GroupName[0] ? 1 + strlen((char *)th.th_GroupName) : 0;
 
       if(!(fi = (struct xadFileInfo *) xadAllocObject(XADM XADOBJ_FILEINFO,
-      XAD_OBJNAMESIZE, a+b+i+d, TAG_DONE)))
+      XAD_OBJNAMESIZE, a+b+i+d, have_amigacomment ? XAD_OBJCOMMENTSIZE :
+      TAG_IGNORE, have_amigacomment + 1, TAG_DONE)))
         err = XADERR_NOMEMORY;
       else
       {
@@ -274,8 +360,14 @@ XADGETINFO(Tar)
         fi->xfi_OwnerUID = octtonum((xadSTRPTR)th.th_UserID, 8, &ok);
         fi->xfi_OwnerGID = octtonum((xadSTRPTR)th.th_GroupID, 8, &ok);
 
+        if (have_amigaprot)
+          fi->xfi_Protection = amigaprot;
+        else
         xadConvertProtection(XADM XAD_PROTUNIX, octtonum((xadSTRPTR)th.th_Mode, 8, &ok),
         XAD_GETPROTFILEINFO, fi, TAG_DONE);
+
+        if (have_amigacomment)
+          memcpy(fi->xfi_Comment, amigacomment, have_amigacomment);
 
         xadConvertDates(XADM XAD_DATEUNIX, octtonum((xadSTRPTR)th.th_MTime, 12, &ok),
         XAD_MAKELOCALDATE, 1, XAD_GETDATEXADDATE, &fi->xfi_Date, TAG_DONE);
@@ -288,15 +380,24 @@ XADGETINFO(Tar)
         err = xadAddFileEntry(XADM fi, ai, XAD_SETINPOS, ai->xai_InPos+size,
         TAG_DONE);
       }
-      if(th.th_Typeflag != TF_LONGNAME && longname)
+      if(longname)
       {
         xadFreeObjectA(XADM longname, 0); longname = 0;
       }
+      if(longlink)
+      {
+        xadFreeObjectA(XADM longlink, 0); longlink = 0;
+      }
+      have_amigaprot = 0;
+      have_amigacomment = 0;
     }
   }
 
   if(longname)
     xadFreeObjectA(XADM longname, 0);
+
+  if(longlink)
+    xadFreeObjectA(XADM longlink, 0);
 
   if(err)
   {

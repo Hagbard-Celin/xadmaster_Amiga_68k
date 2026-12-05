@@ -1,7 +1,7 @@
 #ifndef XADMASTER_LHA_C
 #define XADMASTER_LHA_C
 
-/*  $Id: LhA.c,v 1.17 2011/07/14 16:28:44 stoecker Exp $
+/*  $Id: LhA.c,v 1.5.22.2 2026/09/10 21:07:57 piru Exp $
     LhA file archiver client
 
     XAD library system for archive handling
@@ -31,10 +31,10 @@
   #define XADMASTERVERSION      13
 #endif
 
-XADCLIENTVERSTR("LhA 1.14 (20.05.2010)")
+XADCLIENTVERSTR("LhA 1.18 (10.9.2026)")
 
 #define LHA_VERSION             1
-#define LHA_REVISION            14
+#define LHA_REVISION            18
 
 #define LHASFX_VERSION          LHA_VERSION
 #define LHASFX_REVISION         LHA_REVISION
@@ -290,7 +290,7 @@ struct xadMasterBase *xadMasterBase)
         if((xadUINT8)*filename2 == 0xFF)
           *filename2 = '/';
 #else
-        if((xadUINT8)*filename2 == '\\' || (xadUINT8)*filename2 == 0xFF)
+        if((xadUINT8)*filename2 == '\\' || (xadUINT8)*filename2 == 0xFF || (xadUINT8)*filename2 == ':')
           *filename2 = '/';
         else if((*filename2&0x7F) < 0x20 || *filename2 == 0x7F)
           *filename2 = '_';
@@ -403,7 +403,11 @@ XADGETINFO(LhA)
         switch(buf[20])
         {
         case 0:
-          if(!(err = xadHookAccess(XADM XADAC_READ, buf[0]-21+2, buf+21, ai)))
+          if (buf[0] >= 21 - 2)
+            err = xadHookAccess(XADM XADAC_READ, buf[0]-21+2, buf+21, ai);
+          else
+            err = XADERR_ILLEGALDATA;
+          if(!err)
           {
             xadINT32 i, fs, cs = 0;
             xadUINT8 j = 0;
@@ -474,7 +478,7 @@ XADGETINFO(LhA)
                 if((xadUINT8)fi->xfi_FileName[i] == 0xFF)
                   fi->xfi_FileName[i] = '/';
 #else
-                if((xadUINT8)fi->xfi_FileName[i] == 0xFF || (xadUINT8)fi->xfi_FileName[i] == '\\')
+                if((xadUINT8)fi->xfi_FileName[i] == 0xFF || (xadUINT8)fi->xfi_FileName[i] == '\\' || (xadUINT8)fi->xfi_FileName[i] == ':')
                   fi->xfi_FileName[i] = '/';
                 if((fi->xfi_FileName[i]&0x7F) < 0x20 || fi->xfi_FileName[i] == 0x7F)
                   fi->xfi_FileName[i] = '_';
@@ -501,7 +505,11 @@ XADGETINFO(LhA)
           }
           break;
         case 1:
-          if(!(err = xadHookAccess(XADM XADAC_READ, buf[0]-21+2, buf+21, ai)))
+          if (buf[0] >= 21 - 2)
+            err = xadHookAccess(XADM XADAC_READ, buf[0]-21+2, buf+21, ai);
+          else
+            err = XADERR_ILLEGALDATA;
+          if(!err)
           {
             xadINT32 i;
             xadUINT8 j = 0;

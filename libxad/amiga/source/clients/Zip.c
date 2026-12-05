@@ -1,7 +1,7 @@
 #ifndef XADMASTER_ZIP_C
 #define XADMASTER_ZIP_C
 
-/*  $Id: Zip.c,v 1.15 2005/06/23 14:54:41 stoecker Exp $
+/*  $Id: Zip.c,v 1.3.4.3 2026/09/30 07:11:15 piru Exp $
     Zip file archiver client
 
     XAD library system for archive handling
@@ -28,10 +28,10 @@
   #define XADMASTERVERSION 13
 #endif
 
-XADCLIENTVERSTR("Zip 1.12 (29.03.2004)")
+XADCLIENTVERSTR("Zip 1.15 (31.09.2026)")
 
 #define ZIP_VERSION             1
-#define ZIP_REVISION            12
+#define ZIP_REVISION            15
 #define WINZIP_VERSION          ZIP_VERSION
 #define WINZIP_REVISION         ZIP_REVISION
 #define GZIP_VERSION            ZIP_VERSION
@@ -312,11 +312,20 @@ struct xadMasterBase *xadMasterBase)
     {
       for(i = 0; i < bufsize - 16 && !found; ++i)
       {
-        if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8
-        && (xadSize)EndGetI32(buf+i+8) == size)
+                if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8 && (xadSize)EndGetI32(buf+i+8) == size && buf[i+24] == 'P' && buf[i+25] == 'K') // 64bit header
+                    found = 3;
+                else if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8 && (xadSize)EndGetI32(buf+i+8) == size)
           found = 2;
-        else if((xadSize)EndGetI32(buf+i+4) == size)
+                else if((ZIPPI(fi)->CompressionMethod != 0) && ((xadSize)EndGetI32(buf+i+4) == size)) /* cyfm 2018/11/15: relax check only for compressed data */
+                {
+                     xadSize unCrunchSize = (xadSize)EndGetI32(buf+i+8);
+
+                     // cyfm 2026/9/29 more sanity checking for IDless data descriptors (MT#8637)
+                     //  refuse compressionfactors >= 100 for >= 2GB output files
+                     //  doesn't happen elsewhere because xad uses forwards scan over backwards scan
+                     if((unCrunchSize < 0x80000000UL) || (unCrunchSize / size < 100))
           found = 1;
+                }
         ++size;
       }
       if(!found)
@@ -333,10 +342,18 @@ struct xadMasterBase *xadMasterBase)
   if(found)
   {
     --i;
-    if(found == 2)
+        if(found == 2||found==3)
       i += 4;
+		if (found == 3)
+		{
+			fi->xfi_Size = EndGetI32(buf+i+12);
+			fi->xfi_CrunchSize = EndGetI32(buf+i+4);
+		}
+		else
+		{
     fi->xfi_Size = EndGetI32(buf+i+8);
     fi->xfi_CrunchSize = EndGetI32(buf+i+4);
+		}
     ZIPPI(fi)->CRC32 = EndGetI32(buf+i);
     i += 12;
     err = xadHookAccess(XADM XADAC_INPUTSEEK, i-bufsize, 0, ai);

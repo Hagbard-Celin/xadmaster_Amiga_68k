@@ -1,7 +1,7 @@
 #ifndef XADMASTER_CAB_C
 #define XADMASTER_CAB_C
 
-/*  $Id: CAB.c,v 1.9 2005/06/23 14:54:40 stoecker Exp $
+/*  $Id: CAB.c,v 1.2 2016/03/18 12:45:24 tcheko Exp $
     Microsoft Cabinet archiver
 
     XAD library system for archive handling
@@ -1335,7 +1335,7 @@ static void CAB_QTMfree(CABSTATE) {
  * - extra_bits states how many bits of offset-from-base data is needed.
  */
 static xadUINT32 position_base[51];
-static xadUINT8 extra_bits[51];
+static xadUINT8 extra_bits[51+1];
 
 
 static xadINT32 CAB_LZXinit(CABSTATE, int window) {

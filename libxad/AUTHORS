@@ -2,11 +2,16 @@ This document gives credit to all the people involved in development
 of the XAD library system. If your or an other name is missing, contact the
 developers, so the file may be updated.
 
-Current Maintainer:
+V13.0 m68k testbuilds by:
 
-  Dirk Stöcker <soft@dstoecker.de>
+  Hagbard Celine
 
-Developers of current version:
+V13.0 m68k fixes:
+
+  Hagbard Celine (minor fixes)
+  MorphOS Development Team (client updates imported from MorphOS port V13.6, unable to confirm actual authors)
+
+Developers of other versions:
 
   Andrew Bell <andrewbell@users.sourceforge.net> (unix port)
   Stuart Caie <kyzer@4u.net> (unix port)
