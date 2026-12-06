@@ -368,7 +368,7 @@ struct xadMasterBase *xadMasterBase)
         fi->xfi_CrunchSize = EndGetI32(buf+i+4);
     }
     ZIPPI(fi)->CRC32 = EndGetI32(buf+i);
-    i += 12;
+    i += (found == 3) ? 20 : 12; // crc and two sizes: the 64bit header has two 8 byte sizes
     err = xadHookAccess(XADM XADAC_INPUTSEEK, i-bufsize, 0, ai);
   }
 
