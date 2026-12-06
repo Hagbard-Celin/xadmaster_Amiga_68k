@@ -28,10 +28,10 @@
   #define XADMASTERVERSION 13
 #endif
 
-XADCLIENTVERSTR("Zip 1.15 (31.09.2026)")
+XADCLIENTVERSTR("Zip 1.16 (06.12.2026)")
 
 #define ZIP_VERSION             1
-#define ZIP_REVISION            15
+#define ZIP_REVISION            16
 #define WINZIP_VERSION          ZIP_VERSION
 #define WINZIP_REVISION         ZIP_REVISION
 #define GZIP_VERSION            ZIP_VERSION
