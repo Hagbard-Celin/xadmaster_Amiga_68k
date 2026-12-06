@@ -28,10 +28,10 @@
   #define XADMASTERVERSION 13
 #endif
 
-XADCLIENTVERSTR("Zip 1.15 (31.09.2026)")
+XADCLIENTVERSTR("Zip 1.16 (06.12.2026)")
 
 #define ZIP_VERSION             1
-#define ZIP_REVISION            15
+#define ZIP_REVISION            16
 #define WINZIP_VERSION          ZIP_VERSION
 #define WINZIP_REVISION         ZIP_REVISION
 #define GZIP_VERSION            ZIP_VERSION
@@ -312,10 +312,20 @@ struct xadMasterBase *xadMasterBase)
     {
       for(i = 0; i < bufsize - 16 && !found; ++i)
       {
-        if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8 && (xadSize)EndGetI32(buf+i+8) == size && buf[i+24] == 'P' && buf[i+25] == 'K') // 64bit header
-            found = 3;
-        else if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8 && (xadSize)EndGetI32(buf+i+8) == size)
-            found = 2;
+        if(buf[i] == 'P' && buf[i+1] == 'K' && buf[i+2] == 7 && buf[i+3] == 8 && (xadSize)EndGetI32(buf+i+8) == size)
+        {
+          if(i+25 < bufsize)
+          {
+            if(buf[i+24] == 'P' && buf[i+25] == 'K') // 64bit header
+              found = 3;
+            else
+              found = 2;
+          }
+          else if(fsize-i >= 26)
+            break; // buf[i+24] and buf[i+25] are in the file but not in the buffer: carry, rescan this position
+          else
+            found = 2; // less than 26 bytes left in the file: a 64bit header does not fit
+        }
         else if((ZIPPI(fi)->CompressionMethod != 0) && ((xadSize)EndGetI32(buf+i+4) == size)  /* cyfm 2018/11/15: relax check only for compressed data */
              && buf[i+12] == 'P' && buf[i+13] == 'K' && (buf[i+14] == 1 && buf[i+15] == 2 || buf[i+14] == 3 && buf[i+15] == 4))   /* HC 05/Dec/2026: added PK test to avoid false positive on small files */
         {
@@ -324,16 +334,18 @@ struct xadMasterBase *xadMasterBase)
              // cyfm 2026/9/29 more sanity checking for IDless data descriptors (MT#8637)
              //  refuse compressionfactors >= 100 for >= 2GB output files
              //  doesn't happen elsewhere because xad uses forwards scan over backwards scan
-             if((unCrunchSize < 0x80000000UL) || (unCrunchSize / size < 100))
+             if((unCrunchSize < 0x80000000UL) || (size != 0 && unCrunchSize / size < 100))
                  found = 1;
         }
         ++size;
       }
       if(!found)
       {
-        xadCopyMem(XADM buf+i, buf, 16);
-        spos = 16;
-        fsize -= bufsize - 16;
+        xadSize carry = bufsize-i; // 16 after a full pass, 17 to 25 after the break above
+
+        xadCopyMem(XADM buf+i, buf, carry);
+        spos = carry;
+        fsize -= i;
         if(fsize < bufsize)
           bufsize = fsize;
       }
@@ -356,7 +368,7 @@ struct xadMasterBase *xadMasterBase)
         fi->xfi_CrunchSize = EndGetI32(buf+i+4);
     }
     ZIPPI(fi)->CRC32 = EndGetI32(buf+i);
-    i += 12;
+    i += (found == 3) ? 20 : 12; // crc and two sizes: the 64bit header has two 8 byte sizes
     err = xadHookAccess(XADM XADAC_INPUTSEEK, i-bufsize, 0, ai);
   }
 
