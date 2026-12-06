@@ -324,7 +324,7 @@ struct xadMasterBase *xadMasterBase)
              // cyfm 2026/9/29 more sanity checking for IDless data descriptors (MT#8637)
              //  refuse compressionfactors >= 100 for >= 2GB output files
              //  doesn't happen elsewhere because xad uses forwards scan over backwards scan
-             if((unCrunchSize < 0x80000000UL) || (unCrunchSize / size < 100))
+             if((unCrunchSize < 0x80000000UL) || (size != 0 && unCrunchSize / size < 100))
                  found = 1;
         }
         ++size;
