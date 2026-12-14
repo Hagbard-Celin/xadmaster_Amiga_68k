@@ -3,7 +3,11 @@ This version exists only because of my personal need. And the fact that I would 
 And my only criteria for success is that it compiles/runs, and does not fill my serial-log with muForce/PatchWork hits.
 
 Except making most clients external, to avoid the main library getting un-practically big(in my opinion) for m68k,
-the only changes I've done are the absolute minimum required to get it compiling/working on m68k Amiga again.
+the only changes I've done are the absolute minimum required to get it compiling/working on m68k Amiga again, and some trivial bug fixes.
+
+The goal of this project is to get a working v12.0 for m68k, but few updates are imported from the only active upstream I could find(MorphOS).
+
+Except bug-fixes trivial enough for me to understand them, any updates beyond upstream are out of scope for this project. For this reason pull-requests are disabled.
 
 Compiled with sas/c, no GCC needed.
 
